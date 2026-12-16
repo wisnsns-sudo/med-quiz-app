@@ -160,15 +160,30 @@ input { font-family: inherit; }
 .group-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px;
 }
+.grp-card {
+  display: flex; flex-direction: column; border-radius: 12px;
+  background: var(--bg); border: 1px solid var(--border); overflow: hidden;
+  transition: all .15s;
+}
+.grp-card.done { border-color: var(--ok); background: var(--ok-bg); }
 .grp-btn {
   padding: 10px 8px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border);
-  text-align: center; transition: all .15s;
+  text-align: center; transition: all .15s; width: 100%;
 }
+.grp-card .grp-btn { border: none; border-radius: 0; background: transparent; padding: 10px 8px 7px; }
 .grp-btn:active { transform: scale(0.97); }
 .grp-btn .g-range { font-size: 13px; font-weight: 700; }
 .grp-btn .g-prog { font-size: 11px; color: var(--sub); margin-top: 3px; }
 .grp-btn.done { border-color: var(--ok); background: var(--ok-bg); }
 .grp-btn.recite-style { border-color: var(--recite); background: var(--recite-soft); }
+.grp-redo-btn {
+  width: 100%; padding: 5px 6px; font-size: 11.5px; font-weight: 600;
+  color: var(--primary); border-top: 1px dashed var(--border);
+  background: rgba(37, 99, 235, 0.05); text-align: center; transition: opacity .15s;
+}
+.grp-card.done .grp-redo-btn { border-top-color: rgba(22, 163, 74, 0.25); background: rgba(22, 163, 74, 0.08); color: var(--ok); }
+.grp-redo-btn.muted { color: var(--sub); background: transparent; opacity: 0.65; }
+.grp-redo-btn:active { opacity: 0.6; }
 
 /* Quiz View */
 .quiz-meta {
@@ -443,6 +458,7 @@ input { font-family: inherit; }
       <span id="qPos">1 / 50</span>
     </div>
     <div style="display:flex;align-items:center;gap:6px;">
+      <button id="btnRedoSession" class="icon-btn" onclick="resetCurrentSession()" title="清空本组作答记录并重做">🔄 重做</button>
       <button id="btnFav" class="icon-btn" onclick="toggleFav()">☆ 收藏</button>
       <button id="btnRmWrong" class="icon-btn hidden" onclick="removeCurrentWrong()">✓ 移出错题</button>
     </div>
@@ -863,10 +879,13 @@ function renderHome() {
           <div class="g-prog">纯背题 · ${e - s} 题</div>
         </button>`;
       } else {
-        groupsHtml += `<button class="grp-btn ${isDone ? 'done' : ''}" onclick="startGroup('${grp.id}', ${s}, ${e})">
-          <div class="g-range">${s + 1} ～ ${e} 题</div>
-          <div class="g-prog">${gDone}/${e - s}${gDone ? ` · ${Math.round(gOk*100/gDone)}%` : ''}</div>
-        </button>`;
+        groupsHtml += `<div class="grp-card ${isDone ? 'done' : ''}">
+          <button class="grp-btn" onclick="startGroup('${grp.id}', ${s}, ${e})">
+            <div class="g-range">${s + 1} ～ ${e} 题</div>
+            <div class="g-prog">${gDone}/${e - s}${gDone ? ` · ${Math.round(gOk*100/gDone)}%` : ''}</div>
+          </button>
+          <button class="grp-redo-btn ${gDone ? '' : 'muted'}" onclick="resetGroup('${grp.id}', ${s}, ${e})">🔄 重新做题</button>
+        </div>`;
       }
     }
     return `<div class="section-card">
@@ -1011,6 +1030,35 @@ function startGroup(grpId, start, end) {
     ? `${sub.name} · ${grp.name}`
     : `${sub.name} · ${grp.name} (${start+1}-${end})`;
   startSession(lbl, list);
+}
+
+function resetGroup(grpId, start, end) {
+  const sub = curSubject();
+  const grp = getActiveGroups(sub).find(g => g.id === grpId);
+  if (!grp) return;
+  const list = grp.entries.slice(start, end);
+  let doneCnt = 0;
+  for (const it of list) {
+    if (state.answers[qKey(it.subId, it.secId, it.q[0])] !== undefined) doneCnt++;
+  }
+  if (!doneCnt) {
+    startGroup(grpId, start, end);
+    return;
+  }
+  if (!confirm(`确定清空【${grp.name} · 第 ${start + 1}～${end} 题】的 ${doneCnt} 道作答记录并重新做题吗？\n（错题本与收藏会保留）`)) return;
+  const now = Date.now();
+  const touched = new Set();
+  for (const it of list) {
+    const k = qKey(it.subId, it.secId, it.q[0]);
+    if (state.answers[k] !== undefined) {
+      delete state.answers[k];
+      state.answerTs[k] = now;
+      touched.add(it.subId);
+    }
+  }
+  persistState();
+  for (const sid of touched) markDirtySubject(sid);
+  startGroup(grpId, start, end);
 }
 
 function startWrongBook() {
