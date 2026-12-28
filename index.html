@@ -205,9 +205,10 @@ input { font-family: inherit; }
 }
 .shared-stem {
   background: var(--primary-soft); border-left: 4px solid var(--primary);
-  padding: 10px 12px; border-radius: 8px; font-size: 14.5px; line-height: 1.65;
-  margin-bottom: 14px; color: var(--text);
+  padding: 12px 14px; border-radius: 8px; font-size: 17px; line-height: 1.65;
+  font-weight: 500; margin-bottom: 14px; color: var(--text);
 }
+.rc-card .shared-stem { font-size: 16px; line-height: 1.6; }
 .q-stem {
   font-size: 17px; line-height: 1.65; font-weight: 600; margin-bottom: 16px;
 }
@@ -876,7 +877,10 @@ function toggleTheme() {
   applyTheme(); persistState(); markDirtyPrefs();
 }
 function applyFontScale() {
-  document.getElementById("qStem").style.fontSize = (17 * (state.fontScale || 1)) + "px";
+  const _fs = (17 * (state.fontScale || 1)) + "px";
+  document.getElementById("qStem").style.fontSize = _fs;
+  const _sh = document.getElementById("sharedStem");
+  if (_sh) _sh.style.fontSize = _fs;
   document.getElementById("reciteList").style.fontSize = (15.5 * (state.fontScale || 1)) + "px";
 }
 function setFontScale(sc) {
